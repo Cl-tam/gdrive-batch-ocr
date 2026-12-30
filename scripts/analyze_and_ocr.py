@@ -74,6 +74,7 @@ def ensure_tool_env() -> dict[str, str]:
     env = os.environ.copy()
     local_app = os.environ.get("LOCALAPPDATA", "")
     extra_paths = [
+        str(Path(local_app) / "ocr-tools"),
         str(Path(local_app) / "Programs" / "Python" / "Python312"),
         str(Path(local_app) / "Programs" / "Python" / "Python312" / "Scripts"),
         r"C:\Program Files\Tesseract-OCR",
@@ -373,6 +374,7 @@ def main() -> int:
     parser.add_argument("--min-chars", type=int, default=30, help="Min alnum/CJK chars per page to count as text layer.")
     parser.add_argument("--probe-dpi", type=int, default=150, help="DPI for fast language probe.")
     parser.add_argument("--jobs", type=int, default=0, help="OCRmyPDF --jobs (0 = auto).")
+    parser.add_argument("--optimize", type=int, default=3, choices=[0, 1, 2, 3], help="OCRmyPDF optimization level (default: 3; requires pngquant/jbig2enc for 2/3).")
     parser.add_argument("--output-type", default="pdfa", choices=["pdfa", "pdf", "auto"], help="OCRmyPDF output type.")
     parser.add_argument("--dry-run", action="store_true", help="Analyze text layer and language only, do not run OCR.")
     parser.add_argument("--force-rerun", action="store_true", help="Ignore resumable state.json and reprocess files.")
@@ -489,6 +491,8 @@ def main() -> int:
             "--deskew",
             "--rotate-pages",
             "--skip-text",
+            "--optimize",
+            str(args.optimize),
             "--output-type",
             args.output_type,
         ]
