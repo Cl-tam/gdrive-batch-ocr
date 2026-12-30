@@ -19,7 +19,8 @@ gdrive-batch-ocr/
 ├── README.md
 ├── .gitignore
 └── scripts/
-    └── analyze_and_ocr.py
+    ├── analyze_and_ocr.py
+    └── run_gdrive_batches.py
 ```
 
 ## Windows Prerequisites
