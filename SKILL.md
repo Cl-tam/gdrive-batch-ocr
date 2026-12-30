@@ -2,24 +2,25 @@
 name: gdrive-batch-ocr
 description: >-
   Batch OCR PDFs in a Google Drive folder locally using OCRmyPDF and Tesseract,
-  automatically skipping PDFs that already have a usable text layer,
-  auto-detecting Traditional Chinese / Simplified Chinese / English per PDF,
-  and uploading searchable PDF/A outputs plus summary reports into a new
-  subfolder inside the original Google Drive folder. Use when the user gives a
-  Google Drive folder link and wants all scanned PDFs converted into searchable
-  PDFs locally without modifying original files.
+  automatically skipping PDFs that already have a usable text layer (leaving
+  them untouched), auto-detecting Traditional Chinese / Simplified Chinese /
+  English per PDF, backing up each original scanned PDF into a new backup
+  subfolder inside the original Drive folder, and replacing the original file
+  in place with the searchable PDF/A output (preserving file ID, link, and
+  permissions). Use when the user gives a Google Drive folder link and wants
+  scanned PDFs converted into searchable PDFs locally with original backups.
 ---
 
 # Google Drive Batch Local PDF OCR
 
 End-to-end local OCR pipeline for Google Drive folders:
 1. List PDFs in a Google Drive folder (`readonly`).
-2. Download PDFs to a local working folder (never modify originals).
-3. Inspect each PDF page-by-page (`pypdfium2`): skip files with a full text layer; OCR only scan/mixed PDFs (`--skip-text`).
+2. Download PDFs to a local working folder.
+3. Inspect each PDF page-by-page (`pypdfium2`): skip files with a full text layer (leave untouched); OCR only scan/mixed PDFs (`--skip-text`).
 4. Auto-detect language per PDF (`eng`, `chi_tra+eng`, `chi_sim+eng`, or `chi_tra+chi_sim+eng`) via a fast Tesseract TSV confidence & character-set probe.
 5. Run `ocrmypdf` locally (`--deskew --rotate-pages --skip-text --output-type pdfa`) with resumable state and per-file error isolation.
 6. Verify output PDFs (readable, page count matches, sample searchable text).
-7. Create a new subfolder (`OCR_Output_YYYYMMDD`) inside the source Drive folder and upload searchable PDFs plus `report.md` / `report.csv`.
+7. For each PDF that **was OCR'd**: back up the original file into a new subfolder (`Original_Backup_YYYYMMDD`) inside the source Drive folder, verify the backup, then **replace the original file in place** with the searchable PDF (`gdrive mutate update`, preserving file ID, link, and permissions). Upload `report.md` / `report.csv` into the backup subfolder. Files that did **not** need OCR remain completely untouched.
 
 ## Prerequisites (Windows)
 
@@ -97,24 +98,43 @@ Confirm:
 - OCR'd pages contain readable searchable text.
 - Any PDFs that already had a full text layer were skipped (`skipped_has_text`).
 
-### 5. Upload results to a new subfolder in Drive
+### 5. Back up originals and replace OCR'd files in place
 
-Never overwrite or delete original files. Create a new subfolder inside the original `<FOLDER_ID>`:
+- **PDFs that did NOT need OCR (`skipped_has_text`)**: leave them completely untouched (do not copy, move, or update them).
+- **PDFs that succeeded OCR (`ocr_ok`)**:
+  1. Create a new backup subfolder inside the original `<FOLDER_ID>`:
 
-```powershell
-$subName = "OCR_Output_$(Get-Date -Format 'yyyyMMdd')"
-gdrive mutate mkdir $subName --parent <FOLDER_ID> --json
-```
+     ```powershell
+     $backupName = "Original_Backup_$(Get-Date -Format 'yyyyMMdd')"
+     gdrive mutate mkdir $backupName --parent <FOLDER_ID> --json
+     ```
 
-(On the first `mutate` call, grant `gdrive.create` permission via `ask_custom_permission` if prompted.)
+     (On the first `mutate` call, grant the required permission via `ask_custom_permission` if prompted.)
 
-Upload each OCR'd PDF (do **not** re-upload skipped originals unless requested) plus `report.md` and `report.csv`:
+  2. **Back up the original file FIRST** (copy keeps the original in place with its ID/link/permissions, and creates a verified copy in the backup folder):
 
-```powershell
-gdrive mutate upload "$base\output\<FOLDER_NAME>\<FILE_NAME>" --parent <NEW_SUBFOLDER_ID>
-gdrive mutate upload "$base\logs\<FOLDER_NAME>\report.md" --parent <NEW_SUBFOLDER_ID>
-gdrive mutate upload "$base\logs\<FOLDER_NAME>\report.csv" --parent <NEW_SUBFOLDER_ID>
-gdrive readonly ls <NEW_SUBFOLDER_ID> --json
-```
+     ```powershell
+     gdrive mutate cp <ORIG_FILE_ID> "<ORIG_FILE_NAME>" --parent <BACKUP_SUBFOLDER_ID>
+     gdrive readonly ls <BACKUP_SUBFOLDER_ID> --json
+     ```
 
-Verify uploaded byte sizes match local outputs, then share the new subfolder URL and summary table with the user.
+     Verify the backup copy exists and its byte size matches the original **before** replacing anything.
+
+  3. **Replace the original file in place** with the searchable PDF/A output (preserves file ID, share URL, and permissions):
+
+     ```powershell
+     gdrive mutate update <ORIG_FILE_ID> "$base\output\<FOLDER_NAME>\<FILE_NAME>"
+     ```
+
+  4. Upload `report.md` and `report.csv` into `<BACKUP_SUBFOLDER_ID>`:
+
+     ```powershell
+     gdrive mutate upload "$base\logs\<FOLDER_NAME>\report.md" --parent <BACKUP_SUBFOLDER_ID>
+     gdrive mutate upload "$base\logs\<FOLDER_NAME>\report.csv" --parent <BACKUP_SUBFOLDER_ID>
+     ```
+
+  5. Verify the replaced file's byte size matches the local OCR output (`gdrive readonly info <ORIG_FILE_ID>`), then report:
+     - Backup subfolder URL
+     - Replaced files (original ID preserved, size before -> after)
+     - Untouched skipped files (`skipped_has_text`)
+     - Any failed files (untouched, not backed up or replaced)
