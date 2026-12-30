@@ -42,7 +42,26 @@ End-to-end local OCR pipeline for Google Drive folders:
 
 > **Tip**: On Windows, if `TESSDATA_PREFIX` points to a user folder that lacks `configs/`, Tesseract fails with `read_params_file: Can't open hocr`. Always keep `configs/` and `tessconfigs/` alongside `*.traineddata`.
 
-## Workflow
+## Recommended Fast & Token-Minimal Entrypoint
+
+For any folder with more than a few PDFs, **always run the all-in-one orchestrator** `scripts/run_gdrive_batches.py` instead of calling `gdrive` per file. It handles rate-limit backoff, 50-file / 500 MB batching, backup subfolder mirroring, in-place replacement, verification, and per-batch local PDF cleanup automatically in a single command (saving 95%+ LLM tokens):
+
+```powershell
+$py = "$env:LOCALAPPDATA\Programs\Python\Python312\python.exe"
+$runner = "<SKILL_DIR>\scripts\run_gdrive_batches.py"
+
+# 1. Read-only inventory & batch plan (zero downloads, zero Drive writes)
+& $py $runner --folder "<FOLDER_URL_OR_ID>" --name "<FOLDER_NAME>" --inventory-only
+
+# 2. Full automated run (reuses manifest.json, runs batches sequentially, cleans local PDFs per batch)
+& $py $runner --folder "<FOLDER_URL_OR_ID>" --name "<FOLDER_NAME>" --reuse-manifest
+```
+
+*(Users can also run step 2 directly in their own PowerShell terminal for 0 LLM tokens.)*
+
+---
+
+## Manual Step-by-Step Workflow
 
 ### 1. List and confirm folder contents (readonly)
 
