@@ -18,7 +18,7 @@ End-to-end local OCR pipeline for Google Drive folders:
 2. Download PDFs to a local working folder.
 3. Inspect each PDF page-by-page (`pypdfium2`): skip files with a full text layer (leave untouched); OCR only scan/mixed PDFs (`--skip-text`).
 4. Auto-detect language per PDF (`eng`, `chi_tra+eng`, `chi_sim+eng`, or `chi_tra+chi_sim+eng`) via a fast Tesseract TSV confidence & character-set probe.
-5. Run `ocrmypdf` locally (`--deskew --rotate-pages --skip-text --output-type pdfa`) with resumable state and per-file error isolation.
+5. Run `ocrmypdf` locally (`--deskew --rotate-pages --skip-text --optimize 3 --output-type pdfa`) with resumable state and per-file error isolation.
 6. Verify output PDFs (readable, page count matches, sample searchable text).
 7. For each PDF that **was OCR'd**: back up the original file into a new subfolder (`Original_Backup_YYYYMMDD`) inside the source Drive folder, verify the backup, then **replace the original file in place** with the searchable PDF (`gdrive mutate update`, preserving file ID, link, and permissions). Upload `report.md` / `report.csv` into the backup subfolder. Files that did **not** need OCR remain completely untouched.
 
@@ -27,6 +27,7 @@ End-to-end local OCR pipeline for Google Drive folders:
 - **Google Drive plugin / `gdrive` CLI** signed in (read + create/upload scope).
 - **Python 3.11+** with `ocrmypdf` (includes `pypdfium2`, `pillow`).
 - **Tesseract OCR 5.x** + **Ghostscript 10.x**.
+- **Optional optimizers for `--optimize 3` (recommended)**: `pngquant.exe` and `jbig2.exe` (`jbig2enc`) in `%LOCALAPPDATA%\ocr-tools` (automatically added to `PATH` by `scripts/analyze_and_ocr.py`).
 - Language packs in `%LOCALAPPDATA%\Tesseract-OCR\tessdata` (with `configs/` and `tessconfigs/` copied from Tesseract's `tessdata/`):
   - `chi_tra.traineddata`, `chi_tra_vert.traineddata`
   - `chi_sim.traineddata`, `chi_sim_vert.traineddata`
@@ -80,6 +81,7 @@ $base = "C:\Users\timta\.gemini\antigravity\scratch\gdrive-ocr"
 Key flags:
 - `--min-chars 30`: minimum alphanumeric/CJK chars per page to count as a usable text layer.
 - `--probe-dpi 150`: DPI used for fast `chi_tra+eng` vs `chi_sim+eng` language detection.
+- `--optimize 0|1|2|3`: OCRmyPDF compression level (defaults to `3`; uses `pngquant` + `jbig2enc` for 2/3, fallback to `1` if not installed).
 - `--output-type pdfa|pdf|auto`: defaults to `pdfa`.
 - `--jobs N`: OCRmyPDF worker count (`0` = auto).
 - `--dry-run`: analyze only, no OCR writes.
