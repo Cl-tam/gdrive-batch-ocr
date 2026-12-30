@@ -25,6 +25,7 @@ gdrive-batch-ocr/
 
 1. Python 3.11+ with `ocrmypdf` (`pip install ocrmypdf`)
 2. Tesseract OCR 5.x & Ghostscript 10.x
+3. `pngquant` + `jbig2enc` (`jbig2.exe`) in `%LOCALAPPDATA%\ocr-tools` for `--optimize 3` compression (optional; pass `--optimize 1` if omitted)
 3. Tesseract traineddata in `%LOCALAPPDATA%\Tesseract-OCR\tessdata` (with `configs/` and `tessconfigs/`): `chi_tra`, `chi_tra_vert`, `chi_sim`, `chi_sim_vert`, `eng`, `osd`
 4. User environment variable `TESSDATA_PREFIX` pointing to that `tessdata` folder
 5. Google Drive CLI (`gdrive`) authenticated via the Antigravity Google Drive plugin
