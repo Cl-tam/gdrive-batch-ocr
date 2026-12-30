@@ -8,7 +8,7 @@ An Agent Skill (`SKILL.md`) for batch-processing PDFs inside a **Google Drive** 
 - **Skip Existing Text Layers**: Per-page check via `pypdfium2`; digital PDFs are skipped (`skipped_has_text`), mixed PDFs only OCR scanned pages (`--skip-text`).
 - **Auto Language Detection**: Fast sample TSV probe distinguishes `eng`, `chi_tra+eng` (Traditional Chinese), `chi_sim+eng` (Simplified Chinese), and `chi_tra+chi_sim+eng` (mixed).
 - **Resumable & Fault-Tolerant**: Tracks progress in `logs/state.json` and isolates single-file errors (encrypted/corrupt PDFs).
-- **Non-Destructive Upload**: Creates a new subfolder (`OCR_Output_YYYYMMDD`) inside the source Drive folder and uploads searchable PDFs plus `report.md` and `report.csv`.
+- **Safe Backup + In-Place Replace**: Creates a new backup subfolder (`Original_Backup_YYYYMMDD`) inside the source Drive folder to preserve each original scanned PDF, verifies the backup, then replaces the original file in place with the searchable PDF (`gdrive mutate update`, preserving file ID, share link, and permissions). PDFs that do not need OCR are left completely untouched. Reports (`report.md`, `report.csv`) are uploaded to the backup subfolder.
 
 ## Structure
 
